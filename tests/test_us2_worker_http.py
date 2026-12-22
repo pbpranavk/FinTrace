@@ -5,7 +5,6 @@ import json
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
-
 from fintrace_pipeline.config import PipelineSettings
 from fintrace_pipeline.models import IngestionResult
 from fintrace_pipeline.worker_app import create_worker_app

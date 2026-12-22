@@ -9,7 +9,6 @@ from types import ModuleType
 from unittest.mock import MagicMock
 
 import pytest
-
 from earnings_research_agent.config import Settings
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -62,6 +61,8 @@ def test_create_app_wires_vertex_secrets_and_model_armor(
     monkeypatch.setitem(sys.modules, "google.adk.agents", agents_mod)
     monkeypatch.setitem(sys.modules, "google.adk.apps", apps_mod)
     monkeypatch.delitem(sys.modules, "earnings_research_agent.agent", raising=False)
+
+    monkeypatch.setattr("earnings_research_agent.sub_agents.build_sub_agents", lambda *a, **k: [])
 
     agent_module = importlib.import_module("earnings_research_agent.agent")
 

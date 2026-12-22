@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from earnings_research_agent.config import get_settings
 from earnings_research_agent.tools import build_tools, get_runtime_status
 

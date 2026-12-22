@@ -37,7 +37,7 @@ class Settings(BaseModel):
     app_name: str = "earnings_research_agent"
     app_env: str = "local"
     log_level: str = "INFO"
-    adk_model: str = "gemini-2.5-flash"
+    adk_model: str = "gemini-3.5-flash"
 
     # Vertex AI & GCP credentials
     use_vertex_ai: bool = True
@@ -60,12 +60,13 @@ class Settings(BaseModel):
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
         """Build `Settings` from the given mapping (defaults to `os.environ`)."""
         source = os.environ if env is None else env
-        gcp_location = _clean_optional(source.get("GOOGLE_CLOUD_LOCATION")) or "us-central1"
+        cloud_location = _clean_optional(source.get("GOOGLE_CLOUD_LOCATION")) or "us-central1"
+        gcp_location = _clean_optional(source.get("VERTEX_AI_LOCATION")) or cloud_location
         return cls(
             app_name=_clean_optional(source.get("APP_NAME")) or "earnings_research_agent",
             app_env=_clean_optional(source.get("APP_ENV")) or "local",
             log_level=(_clean_optional(source.get("LOG_LEVEL")) or "INFO").upper(),
-            adk_model=_clean_optional(source.get("ADK_MODEL")) or "gemini-2.5-flash",
+            adk_model=_clean_optional(source.get("ADK_MODEL")) or "gemini-3.5-flash",
             use_vertex_ai=_parse_bool(source.get("GOOGLE_GENAI_USE_VERTEXAI"), default=True),
             gcp_project=_clean_optional(source.get("GOOGLE_CLOUD_PROJECT")),
             gcp_location=gcp_location,
@@ -76,7 +77,7 @@ class Settings(BaseModel):
             secret_manager_preload_ids=_parse_csv(source.get("SECRET_MANAGER_PRELOAD_IDS")),
             model_armor_enabled=_parse_bool(source.get("MODEL_ARMOR_ENABLED"), default=False),
             model_armor_location=_clean_optional(source.get("MODEL_ARMOR_LOCATION"))
-            or gcp_location,
+            or cloud_location,
             model_armor_prompt_template=_clean_optional(source.get("MODEL_ARMOR_PROMPT_TEMPLATE")),
             model_armor_response_template=_clean_optional(
                 source.get("MODEL_ARMOR_RESPONSE_TEMPLATE")

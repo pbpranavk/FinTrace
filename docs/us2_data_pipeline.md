@@ -98,8 +98,8 @@ After deploying, use the printed API URL for authenticated queries to
 `/v1/search?q=revenue&ticker=AAPL`. Ingestion is asynchronous; publishing a message
 or receiving a healthy `/healthz` response does not prove the data was loaded.
 Each `trigger` command requests one recent matching filing, not a full backfill.
-The agent's current HTTP wrapper still needs Cloud Run identity-token support
-before it can call the private API automatically.
+The US3 deployment script configures Google identity-token authentication and grants
+the agent service account permission to call the private API.
 
 ## 3. Deploy Cloud Run Worker + Read-Only Tool API
 

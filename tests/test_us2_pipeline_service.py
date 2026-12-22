@@ -9,7 +9,6 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-
 from earnings_research_agent.tools import (
     build_tools,
     get_financial_facts,
@@ -249,15 +248,18 @@ def test_read_only_tool_api_service_queries() -> None:
         api.hybrid_search(query="   ")
 
     # Verify chunk model compatibility & agent tool registry wiring
-    assert FilingChunk(
-        chunk_id="c1",
-        accession_number="0000320193-24-000123",
-        cik="0000320193",
-        ticker="AAPL",
-        form_type="10-K",
-        chunk_index=0,
-        content="text",
-    ).section == "filing_body"
+    assert (
+        FilingChunk(
+            chunk_id="c1",
+            accession_number="0000320193-24-000123",
+            cik="0000320193",
+            ticker="AAPL",
+            form_type="10-K",
+            chunk_index=0,
+            content="text",
+        ).section
+        == "filing_body"
+    )
 
 
 def test_agent_pipeline_tools_handle_missing_base_url(monkeypatch: pytest.MonkeyPatch) -> None:

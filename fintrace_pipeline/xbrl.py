@@ -6,34 +6,9 @@ import hashlib
 from datetime import UTC, date, datetime
 from typing import Any
 
+from earnings_research_agent.tools.financial_metrics import CORE_US_GAAP_TAGS, TAG_TO_METRIC
+
 from fintrace_pipeline.models import FinancialFact
-
-# Curated core US-GAAP metrics kept small and high-signal for demo analysis.
-# Priority order per canonical metric avoids double-counting alternate tags.
-CORE_US_GAAP_TAGS: dict[str, tuple[str, ...]] = {
-    "revenue": (
-        "RevenueFromContractWithCustomerExcludingAssessedTax",
-        "Revenues",
-        "SalesRevenueNet",
-    ),
-    "cost_of_revenue": ("CostOfRevenue", "CostOfGoodsAndServicesSold"),
-    "gross_profit": ("GrossProfit",),
-    "operating_income": ("OperatingIncomeLoss",),
-    "net_income": ("NetIncomeLoss",),
-    "diluted_eps": ("EarningsPerShareDiluted",),
-    "total_assets": ("Assets",),
-    "total_liabilities": ("Liabilities",),
-    "stockholders_equity": ("StockholdersEquity",),
-    "cash_and_equivalents": ("CashAndCashEquivalentsAtCarryingValue",),
-    "long_term_debt": ("LongTermDebtNoncurrent", "LongTermDebt"),
-    "operating_cash_flow": ("NetCashProvidedByUsedInOperatingActivities",),
-    "capital_expenditures": ("PaymentsToAcquirePropertyPlantAndEquipment",),
-}
-
-# Precomputed tag -> canonical metric lookup
-TAG_TO_METRIC: dict[str, str] = {
-    tag: metric for metric, tags in CORE_US_GAAP_TAGS.items() for tag in tags
-}
 
 
 def list_supported_metrics() -> list[str]:
@@ -60,8 +35,7 @@ def _make_fact_id(
     period_end: date | None,
 ) -> str:
     key = (
-        f"{accession_number}|{tag}|{unit}|{fiscal_year}|"
-        f"{fiscal_period}|{period_start}|{period_end}"
+        f"{accession_number}|{tag}|{unit}|{fiscal_year}|{fiscal_period}|{period_start}|{period_end}"
     )
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
 

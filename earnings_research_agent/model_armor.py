@@ -15,9 +15,7 @@ PROMPT_BLOCKED_MESSAGE = (
     "Your request was blocked by security screening policies. "
     "Please rephrase and avoid prompt-injection or sensitive content."
 )
-RESPONSE_BLOCKED_MESSAGE = (
-    "The generated response was withheld by security screening policies."
-)
+RESPONSE_BLOCKED_MESSAGE = "The generated response was withheld by security screening policies."
 
 
 @dataclass(frozen=True)

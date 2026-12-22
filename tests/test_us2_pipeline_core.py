@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 
 import pytest
-
 from fintrace_pipeline.chunking import chunk_filing_text, html_to_text
 from fintrace_pipeline.models import FilingMetadata
 from fintrace_pipeline.sec_edgar import (

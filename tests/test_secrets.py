@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-
 from earnings_research_agent.secrets import SecretManagerService, SecretResolutionError
 
 

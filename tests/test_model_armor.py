@@ -8,7 +8,6 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-
 from earnings_research_agent.model_armor import (
     PROMPT_BLOCKED_MESSAGE,
     RESPONSE_BLOCKED_MESSAGE,

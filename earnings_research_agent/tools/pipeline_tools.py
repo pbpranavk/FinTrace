@@ -1,6 +1,6 @@
 """Read-only HTTP tool wrappers calling the FinTrace US2 Tool API.
 
-Uses only Python stdlib so the ADK agent container stays lean.
+Uses google-auth for optional Cloud Run service-to-service authentication.
 Configure `TOOL_API_BASE_URL` (and optionally `TOOL_API_KEY`) to enable live queries.
 """
 
@@ -35,15 +35,23 @@ def _call_tool_api(path: str, params: dict[str, Any] | None = None) -> dict[str,
     if api_key:
         headers["X-API-Key"] = api_key
 
-    req = urllib.request.Request(url, headers=headers, method="GET")  # noqa: S310
     try:
+        if os.environ.get("TOOL_API_AUTH_MODE", "none").strip().lower() == "google":
+            from google.auth.transport.requests import Request
+            from google.oauth2.id_token import fetch_id_token
+
+            if parsed.scheme != "https":
+                return {"error": "Google identity authentication requires HTTPS."}
+            audience = os.environ.get("TOOL_API_AUDIENCE", "").strip() or base_url
+            headers["Authorization"] = f"Bearer {fetch_id_token(Request(), audience)}"
+        req = urllib.request.Request(url, headers=headers, method="GET")  # noqa: S310
         with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
             data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
             return data
     except urllib.error.HTTPError as exc:
         return {"error": f"Tool API returned HTTP {exc.code}.", "status_code": exc.code}
-    except Exception as exc:
-        return {"error": f"Failed to reach Tool API: {exc}"}
+    except Exception:
+        return {"error": "Tool API authentication or request failed."}
 
 
 def search_sec_filings(

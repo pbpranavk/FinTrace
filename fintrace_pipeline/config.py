@@ -129,10 +129,7 @@ class PipelineSettings(BaseModel):
         password_part = f" password={self.pg_password}" if self.pg_password else ""
         if self.cloud_sql_instance_connection_name:
             socket_dir = f"/cloudsql/{self.cloud_sql_instance_connection_name}"
-            return (
-                f"host={socket_dir} dbname={self.pg_database} "
-                f"user={self.pg_user}{password_part}"
-            )
+            return f"host={socket_dir} dbname={self.pg_database} user={self.pg_user}{password_part}"
         return (
             f"host={self.pg_host} port={self.pg_port} "
             f"dbname={self.pg_database} user={self.pg_user}{password_part}"

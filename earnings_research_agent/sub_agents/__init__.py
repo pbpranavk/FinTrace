@@ -1,18 +1,12 @@
-"""Specialized sub-agents for the FinTrace Earnings Research Agent.
-
-Future user stories add domain sub-agents here (for example SEC filing analysis,
-earnings transcript synthesis, and quantitative metric comparison) and register
-them in `build_sub_agents()`.
-"""
-
-from __future__ import annotations
+"""Registry for the bounded earnings research workflow."""
 
 from typing import Any
 
 
-def build_sub_agents() -> list[Any]:
-    """Return the ordered list of sub-agents attached to `root_agent`."""
-    return []
+def build_sub_agents(model: str = "gemini-3.5-flash", **callbacks: Any) -> list[Any]:
+    from earnings_research_agent.sub_agents.workflow import build_research_workflow
+
+    return [build_research_workflow(model, **callbacks)]
 
 
 __all__ = ["build_sub_agents"]

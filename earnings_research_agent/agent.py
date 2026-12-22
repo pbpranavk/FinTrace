@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 ROOT_INSTRUCTION = """You are the FinTrace Earnings Research Agent coordinator.
 
 Your role is to assist developers and financial analysts with earnings research workflows:
-- Coordinate specialized sub-agents as they are registered for filing, transcript, and metric
-  analysis.
+- Transfer every financial research request to research_workflow. Its validated memo is the
+  final answer; preserve refusals and never fill missing facts yourself.
 - Use available tools to gather verified data instead of guessing.
 - For environment or configuration status questions, call `get_runtime_status` and summarize
   the result clearly.
@@ -44,8 +44,12 @@ def create_root_agent(
         model=resolved.adk_model,
         description="Coordinates FinTrace earnings research workflows across sub-agents and tools.",
         instruction=ROOT_INSTRUCTION,
-        sub_agents=build_sub_agents(),
-        tools=build_tools(),
+        sub_agents=build_sub_agents(
+            resolved.adk_model,
+            before_model_callback=before_cb,
+            after_model_callback=after_cb,
+        ),
+        tools=[*build_tools()],
         before_model_callback=before_cb,
         after_model_callback=after_cb,
     )

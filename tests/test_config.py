@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from earnings_research_agent.config import Settings
 
 
@@ -28,7 +27,7 @@ def test_settings_parses_env_values() -> None:
         "GOOGLE_GENAI_USE_VERTEXAI": "true",
         "GOOGLE_CLOUD_PROJECT": "fintrace-staging",
         "GOOGLE_CLOUD_LOCATION": "us-east4",
-        "GOOGLE_APPLICATION_CREDENTIALS": "/tmp/adc.json",
+        "GOOGLE_APPLICATION_CREDENTIALS": "/tmp/adc.json",  # noqa: S108 - fixture value only
         "USE_SECRET_MANAGER": "1",
         "SECRET_MANAGER_PRELOAD_IDS": "alpha-key, beta-key ,",
         "MODEL_ARMOR_ENABLED": "yes",
@@ -78,12 +77,20 @@ def test_configure_vertex_ai_env_exports_expected_keys(
         use_vertex_ai=True,
         gcp_project="fintrace-dev",
         gcp_location="us-central1",
-        google_application_credentials="/tmp/sa.json",
+        google_application_credentials="/tmp/sa.json",  # noqa: S108 - fixture value only
     )
     applied = settings.configure_vertex_ai_env()
     assert applied == {
         "GOOGLE_GENAI_USE_VERTEXAI": "TRUE",
         "GOOGLE_CLOUD_PROJECT": "fintrace-dev",
         "GOOGLE_CLOUD_LOCATION": "us-central1",
-        "GOOGLE_APPLICATION_CREDENTIALS": "/tmp/sa.json",
+        "GOOGLE_APPLICATION_CREDENTIALS": "/tmp/sa.json",  # noqa: S108 - fixture value only
     }
+
+
+def test_vertex_location_does_not_change_armor_region() -> None:
+    settings = Settings.from_env(
+        {"GOOGLE_CLOUD_LOCATION": "us-central1", "VERTEX_AI_LOCATION": "global"}
+    )
+    assert settings.gcp_location == "global"
+    assert settings.model_armor_location == "us-central1"

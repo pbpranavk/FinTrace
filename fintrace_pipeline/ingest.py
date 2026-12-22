@@ -170,9 +170,7 @@ class IngestionPipeline:
                     if ext.lower() in {".htm", ".html"}
                     else "text/plain; charset=utf-8"
                 )
-                gcs_uri = self.storage.upload_text(
-                    object_name, raw_text, content_type=content_type
-                )
+                gcs_uri = self.storage.upload_text(object_name, raw_text, content_type=content_type)
 
             enriched = filing.model_copy(update={"gcs_raw_uri": gcs_uri, "ingested_at": now})
             chunks = chunk_filing_text(
