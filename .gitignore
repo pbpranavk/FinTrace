@@ -35,3 +35,11 @@ eval_results/
 .DS_Store
 .vscode/
 .idea/
+
+# Local cloud credentials and certificate bundles
+.aws/
+.gcloud/
+.config/gcloud/
+.pgpass
+*.p12
+*.pfx

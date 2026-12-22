@@ -56,6 +56,8 @@ APIS=(
   artifactregistry.googleapis.com
   cloudbuild.googleapis.com
   iam.googleapis.com
+  aiplatform.googleapis.com
+  secretmanager.googleapis.com
 )
 if [[ "${ENABLE_CLOUD_SQL}" == "true" ]]; then
   APIS+=(sqladmin.googleapis.com)

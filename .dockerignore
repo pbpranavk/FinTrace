@@ -19,3 +19,15 @@ tests
 *.md
 !README.md
 .DS_Store
+
+# Credentials must never enter the Docker build context
+*credentials*.json
+*service-account*.json
+*.pem
+*.key
+.aws/
+.gcloud/
+.config/gcloud/
+.pgpass
+*.p12
+*.pfx

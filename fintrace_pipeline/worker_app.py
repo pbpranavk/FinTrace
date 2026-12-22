@@ -3,7 +3,7 @@
 Deploy with `--no-allow-unauthenticated` and invoke via Pub/Sub push OIDC token.
 """
 
-from __future__ import annotations
+# Keep annotations eager: FastAPI must resolve the factory-local Request type.
 
 import logging
 import secrets

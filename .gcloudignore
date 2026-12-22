@@ -1,0 +1,4 @@
+# Keep Git history and local secrets out of Cloud Build source uploads.
+.gcloudignore
+.git
+#!include:.gitignore

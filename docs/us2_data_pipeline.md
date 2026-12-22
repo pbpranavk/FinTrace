@@ -60,6 +60,47 @@ GOOGLE_CLOUD_PROJECT=first-gcp-project-348710 \
 
 Then apply `sql/pgvector_schema.sql` once via `gcloud sql connect` or Cloud SQL Auth Proxy.
 
+## Recommended: initialize PostgreSQL for Cloud Run
+
+Cloud Run cannot reach PostgreSQL running on your laptop automatically. For the
+cloud deployment, use the setup helper (Cloud SQL is billable):
+
+```bash
+# macOS prerequisites (libpq is keg-only)
+brew install cloud-sql-proxy libpq
+export PATH="$(brew --prefix libpq)/bin:$PATH"
+gcloud auth application-default login
+
+./scripts/setup_us2_postgres.sh
+./scripts/deploy_us2_cloud_run.sh
+./scripts/manage_us2_cost.sh trigger AAPL 10-K
+```
+
+The helper reads `.env`, provisions the optional demo Cloud SQL instance using
+`setup_us2_gcp.sh`, starts a temporary Cloud SQL Auth Proxy v2 with a private local
+Unix socket, and applies `sql/pgvector_schema.sql` in a transaction. It generates
+a password for a new instance, stores it in Secret Manager, and grants the two
+Cloud Run service accounts access to that secret only. It writes the connection
+name, database, user, and secret ID to `.env`; it does not write the password.
+The proxy stops automatically when the script exits. Your account needs permission
+to provision these resources, manage the secret's IAM policy, and connect to SQL.
+The default instance uses public IP with the authenticated proxy; an existing
+private-IP-only instance requires separate network connectivity.
+
+For an existing instance, the helper reuses the configured secret or prompts for
+the existing `PG_USER` password. It never resets an existing user's password. If
+a secret exists but cannot be read or its password does not work, setup stops.
+The script can be rerun; the schema uses `IF NOT EXISTS` and does not delete data.
+If the instance was stopped, run `./scripts/manage_us2_cost.sh start-db` first.
+
+After deploying, use the printed API URL for authenticated queries to
+`/v1/filings?ticker=AAPL`, `/v1/financials?ticker=AAPL`, and
+`/v1/search?q=revenue&ticker=AAPL`. Ingestion is asynchronous; publishing a message
+or receiving a healthy `/healthz` response does not prove the data was loaded.
+Each `trigger` command requests one recent matching filing, not a full backfill.
+The agent's current HTTP wrapper still needs Cloud Run identity-token support
+before it can call the private API automatically.
+
 ## 3. Deploy Cloud Run Worker + Read-Only Tool API
 
 ```bash
@@ -90,3 +131,17 @@ GOOGLE_CLOUD_PROJECT=first-gcp-project-348710 ./scripts/manage_us2_cost.sh stop-
 # Or delete everything:
 GOOGLE_CLOUD_PROJECT=first-gcp-project-348710 ./scripts/manage_us2_cost.sh teardown
 ```
+
+## Update only the ingestion worker
+
+For worker code fixes after the initial deployment, run:
+
+```bash
+./scripts/redeploy_us2_worker.sh
+```
+
+This builds from the repository root and updates only the existing worker's image.
+It preserves its environment, secrets, Cloud SQL attachment, service account, and
+startup command. It does not redeploy the tool API or recreate infrastructure.
+A failed build stops before the service update. Pending Pub/Sub messages retry
+automatically; inspect worker logs and database contents to verify ingestion.
