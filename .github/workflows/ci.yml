@@ -39,10 +39,10 @@ jobs:
         run: ruff format --check .
 
       - name: Mypy typecheck
-        run: mypy earnings_research_agent
+        run: mypy earnings_research_agent fintrace_pipeline
 
       - name: Run unit tests
-        run: pytest --cov=earnings_research_agent --cov-report=term-missing
+        run: pytest --cov=earnings_research_agent --cov=fintrace_pipeline --cov-report=term-missing
 
   docker-build:
     name: Docker Build Check

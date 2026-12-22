@@ -1,0 +1,47 @@
+# syntax=docker/dockerfile:1.7
+# Single slim container image shared by BOTH Cloud Run services:
+#   1. fintrace-ingestion-worker -> uvicorn fintrace_pipeline.worker_app:create_worker_app --factory
+#   2. fintrace-tool-api         -> uvicorn fintrace_pipeline.api_app:create_api_app --factory
+# Reusing one image stays well inside Artifact Registry's 500 MB free tier.
+
+FROM python:3.12-slim AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /build
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY pyproject.toml README.md ./
+COPY earnings_research_agent ./earnings_research_agent
+COPY fintrace_pipeline ./fintrace_pipeline
+
+RUN pip install --upgrade pip && \
+    pip install ".[pipeline]"
+
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    PORT=8080
+
+RUN groupadd --system appuser && \
+    useradd --system --gid appuser --create-home appuser
+
+WORKDIR /app
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --chown=appuser:appuser fintrace_pipeline ./fintrace_pipeline
+COPY --chown=appuser:appuser sql ./sql
+
+USER appuser
+
+EXPOSE 8080
+
+# Default entrypoint runs the strictly read-only tool API.
+# Cloud Run ingestion worker overrides args to launch worker_app:create_worker_app.
+CMD ["sh", "-c", "uvicorn fintrace_pipeline.api_app:create_api_app --factory --host 0.0.0.0 --port ${PORT:-8080}"]

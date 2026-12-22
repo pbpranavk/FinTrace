@@ -19,3 +19,23 @@ services:
       # Hot-edit agent package during local development (read-only).
       - ./earnings_research_agent:/app/earnings_research_agent:ro
     restart: unless-stopped
+
+  # Optional $0 local pgvector database for US2 testing:
+  #   docker compose --profile data up -d postgres
+  postgres:
+    profiles: ["data"]
+    image: pgvector/pgvector:pg16
+    container_name: fintrace-pgvector
+    environment:
+      POSTGRES_DB: ${PG_DATABASE:-fintrace}
+      POSTGRES_USER: ${PG_USER:-fintrace}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-fintrace}
+    ports:
+      - "${PG_PORT:-5432}:5432"
+    volumes:
+      - fintrace_pgdata:/var/lib/postgresql/data
+      - ./sql/pgvector_schema.sql:/docker-entrypoint-initdb.d/01_pgvector_schema.sql:ro
+    restart: unless-stopped
+
+volumes:
+  fintrace_pgdata:

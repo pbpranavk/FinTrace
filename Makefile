@@ -16,7 +16,7 @@ format:
 	ruff format .
 
 typecheck:
-	mypy earnings_research_agent
+	mypy earnings_research_agent fintrace_pipeline
 
 test:
 	pytest
