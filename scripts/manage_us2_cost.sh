@@ -7,8 +7,29 @@
 #   GOOGLE_CLOUD_PROJECT=first-gcp-project-348710 ./scripts/manage_us2_cost.sh teardown
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ENV_FILE="${REPO_ROOT}/.env"
+
+# Load unset variables from .env if present (explicit env vars take precedence).
+if [[ -f "${ENV_FILE}" ]]; then
+  while IFS='=' read -r key value || [[ -n "${key}" ]]; do
+    key="${key#"${key%%[![:space:]]*}"}"
+    key="${key%"${key##*[![:space:]]}"}"
+    [[ -z "${key}" || "${key}" == \#* || ! "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] && continue
+    if [[ -z "${!key+x}" ]]; then
+      value="${value%$'\r'}"
+      value="${value#\"}"
+      value="${value%\"}"
+      value="${value#\'}"
+      value="${value%\'}"
+      export "${key}=${value}"
+    fi
+  done < "${ENV_FILE}"
+fi
+
 CMD="${1:-}"
-PROJECT_ID="${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT}"
+PROJECT_ID="${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT (or define it in .env)}"
 LOCATION="${GOOGLE_CLOUD_LOCATION:-us-central1}"
 SQL_INSTANCE="${CLOUD_SQL_INSTANCE:-fintrace-pg-demo}"
 TOPIC="${PUBSUB_TOPIC:-fintrace-sec-ingestion}"

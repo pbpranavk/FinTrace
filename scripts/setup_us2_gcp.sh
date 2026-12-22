@@ -10,7 +10,28 @@
 #   GOOGLE_CLOUD_PROJECT=first-gcp-project-348710 ENABLE_CLOUD_SQL=true PG_PASSWORD=... ./scripts/setup_us2_gcp.sh
 set -euo pipefail
 
-PROJECT_ID="${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ENV_FILE="${REPO_ROOT}/.env"
+
+# Load unset variables from .env if present (explicit env vars take precedence).
+if [[ -f "${ENV_FILE}" ]]; then
+  while IFS='=' read -r key value || [[ -n "${key}" ]]; do
+    key="${key#"${key%%[![:space:]]*}"}"
+    key="${key%"${key##*[![:space:]]}"}"
+    [[ -z "${key}" || "${key}" == \#* || ! "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] && continue
+    if [[ -z "${!key+x}" ]]; then
+      value="${value%$'\r'}"
+      value="${value#\"}"
+      value="${value%\"}"
+      value="${value#\'}"
+      value="${value%\'}"
+      export "${key}=${value}"
+    fi
+  done < "${ENV_FILE}"
+fi
+
+PROJECT_ID="${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT (or define it in .env)}"
 LOCATION="${GOOGLE_CLOUD_LOCATION:-us-central1}"
 BUCKET="${GCS_RAW_BUCKET:-${PROJECT_ID}-fintrace-sec-raw}"
 TOPIC="${PUBSUB_TOPIC:-fintrace-sec-ingestion}"
@@ -103,8 +124,9 @@ RENDERED_BQ_SQL="$(sed \
   -e "s|\${PROJECT_ID}|${PROJECT_ID}|g" \
   -e "s|\${DATASET}|${BQ_DATASET}|g" \
   -e "s|\${LOCATION}|${BQ_LOCATION}|g" \
-  sql/bigquery_schema.sql)"
-bq --project_id="${PROJECT_ID}" query --use_legacy_sql=false --location="${BQ_LOCATION}" "${RENDERED_BQ_SQL}"
+  "${REPO_ROOT}/sql/bigquery_schema.sql")"
+printf '%s\n' "${RENDERED_BQ_SQL}" | \
+  bq --project_id="${PROJECT_ID}" query --use_legacy_sql=false --location="${BQ_LOCATION}"
 
 create_sa_if_missing() {
   local sa_name="$1"

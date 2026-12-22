@@ -8,7 +8,28 @@
 #   GOOGLE_CLOUD_PROJECT=first-gcp-project-348710 ./scripts/deploy_us2_cloud_run.sh
 set -euo pipefail
 
-PROJECT_ID="${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ENV_FILE="${REPO_ROOT}/.env"
+
+# Load unset variables from .env if present (explicit env vars take precedence).
+if [[ -f "${ENV_FILE}" ]]; then
+  while IFS='=' read -r key value || [[ -n "${key}" ]]; do
+    key="${key#"${key%%[![:space:]]*}"}"
+    key="${key%"${key##*[![:space:]]}"}"
+    [[ -z "${key}" || "${key}" == \#* || ! "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] && continue
+    if [[ -z "${!key+x}" ]]; then
+      value="${value%$'\r'}"
+      value="${value#\"}"
+      value="${value%\"}"
+      value="${value#\'}"
+      value="${value%\'}"
+      export "${key}=${value}"
+    fi
+  done < "${ENV_FILE}"
+fi
+
+PROJECT_ID="${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT (or define it in .env)}"
 LOCATION="${GOOGLE_CLOUD_LOCATION:-us-central1}"
 AR_REPO="${AR_REPO:-fintrace-demo}"
 IMAGE="${LOCATION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/fintrace-pipeline:latest"
