@@ -1,0 +1,21 @@
+services:
+  earnings-research-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fintrace-earnings-research-agent
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: ${PORT:-8000}
+      GOOGLE_APPLICATION_CREDENTIALS: /home/appuser/.config/gcloud/application_default_credentials.json
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      # Mount local gcloud ADC credentials read-only for Vertex AI / GCP access.
+      # Override GCLOUD_CONFIG_DIR if your ADC file lives elsewhere.
+      - ${GCLOUD_CONFIG_DIR:-~/.config/gcloud}:/home/appuser/.config/gcloud:ro
+      # Hot-edit agent package during local development (read-only).
+      - ./earnings_research_agent:/app/earnings_research_agent:ro
+    restart: unless-stopped

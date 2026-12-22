@@ -1,0 +1,44 @@
+{
+  "eval_set_id": "fintrace_smoke_eval",
+  "name": "FinTrace Smoke Eval",
+  "description": "Verifies root_agent invokes get_runtime_status for environment diagnostics.",
+  "eval_cases": [
+    {
+      "eval_id": "runtime_status_smoke",
+      "conversation": [
+        {
+          "invocation_id": "inv-runtime-status-001",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Check the FinTrace agent runtime status."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "The FinTrace earnings research agent is running with its configured Vertex AI, Secret Manager, and Model Armor flags reported by get_runtime_status."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "get_runtime_status",
+                "args": {}
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "earnings_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    }
+  ]
+}
