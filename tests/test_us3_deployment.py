@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize("build_fails", [False, True])
-def test_deploy_script_with_fake_gcloud(tmp_path, build_fails):
+@pytest.mark.parametrize("deploy_ui", [False, True])
+@pytest.mark.parametrize("public", [False, True])
+def test_deploy_script_with_fake_gcloud(tmp_path, build_fails, deploy_ui, public):
     fake = tmp_path / "gcloud"
     fake.write_text(
         "#!/usr/bin/env python3\n"
@@ -31,6 +33,10 @@ def test_deploy_script_with_fake_gcloud(tmp_path, build_fails):
         "    assert not list(source.rglob('.env*'))\n"
         "    assert not (source / '.git').exists()\n"
         "    assert not (source / 'env.json').exists()\n"
+        "    if os.environ.get('DEPLOY_UI') == 'true':\n"
+        "        assert (source / 'frontend/package-lock.json').exists()\n"
+        "        assert (source / 'frontend/src/App.tsx').exists()\n"
+        "        assert not (source / 'frontend/node_modules').exists()\n"
         "    if os.environ.get('FAIL_BUILD') == '1': sys.exit(1)\n"
         "if args[:2] == ['run', 'deploy']:\n"
         "    path = next(a.split('=', 1)[1] for a in args if a.startswith('--env-vars-file='))\n"
@@ -50,6 +56,8 @@ def test_deploy_script_with_fake_gcloud(tmp_path, build_fails):
         ENV_FILE=str(tmp_path / "absent.env"),
         COMMAND_LOG=str(command_log),
         FAIL_BUILD="1" if build_fails else "0",
+        DEPLOY_UI="true" if deploy_ui else "false",
+        ALLOW_PUBLIC_AGENT="true" if public else "false",
     )
     result = subprocess.run(  # noqa: S603
         ["/bin/bash", str(ROOT / "scripts/deploy_us3_cloud_run.sh")],
@@ -66,7 +74,10 @@ def test_deploy_script_with_fake_gcloud(tmp_path, build_fails):
     else:
         assert result.returncode == 0, result.stderr
         assert len(deployments) == 1
-        assert "--no-allow-unauthenticated" in deployments[0]
+        assert (
+            "--allow-unauthenticated" if deploy_ui and public else "--no-allow-unauthenticated"
+        ) in deployments[0]
+        assert ("--command=uvicorn" if deploy_ui else "--command=adk") in deployments[0]
         assert (
             "--service-account=fintrace-agent@test-project.iam.gserviceaccount.com"
             in deployments[0]

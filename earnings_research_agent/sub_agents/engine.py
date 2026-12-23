@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from earnings_research_agent.sub_agents.progress import ProgressCallback, progress_callback, report
 from earnings_research_agent.tools import pipeline_tools
 from earnings_research_agent.tools.financial_metrics import canonical_metric
 
@@ -111,19 +112,50 @@ class ResearchMemo(StrictModel):
         return self
 
 
+async def _query_tool(
+    stage: str,
+    tool: str,
+    arguments: dict[str, Any],
+    query: Any,
+) -> dict[str, Any]:
+    await report("tool_call", stage, tool=tool, arguments=arguments, status="running")
+    try:
+        result: dict[str, Any] = await asyncio.to_thread(query, **arguments)
+        if not isinstance(result, dict):
+            raise ValueError("Malformed tool response")
+        rows = result.get("facts", result.get("results", []))
+        count = len(rows) if isinstance(rows, list) else 0
+        await report(
+            "tool_result",
+            stage,
+            tool=tool,
+            status="failed" if result.get("error") else "completed",
+            count=count,
+        )
+        return result
+    except Exception:
+        await report("tool_result", stage, tool=tool, status="failed")
+        raise
+
+
 async def filing_retriever(plan: ResearchPlan) -> dict[str, Any]:
-    return await asyncio.to_thread(pipeline_tools.search_sec_filings, plan.filing_query)
+    return await _query_tool(
+        "filing_retriever",
+        "search_sec_filings",
+        {"query": plan.filing_query},
+        pipeline_tools.search_sec_filings,
+    )
 
 
 async def quant_analyst(plan: ResearchPlan) -> list[dict[str, Any]]:
     return list(
         await asyncio.gather(
             *(
-                asyncio.to_thread(
+                _query_tool(
+                    "quant_analyst",
+                    "get_financial_facts",
+                    {"ticker": f.ticker, "metric": f.metric, "limit": 500},
                     pipeline_tools.get_financial_facts,
-                    ticker=f.ticker,
-                    metric=f.metric,
-                    limit=500,
                 )
                 for f in plan.facts
             )
@@ -252,19 +284,44 @@ def synthesizer(
     )
 
 
-async def execute_plan(plan: ResearchPlan, max_attempts: int = 2) -> ResearchMemo:
+async def execute_plan(
+    plan: ResearchPlan,
+    max_attempts: int = 2,
+    *,
+    progress: ProgressCallback | None = None,
+) -> ResearchMemo:
+    token = progress_callback.set(progress)
+    try:
+        return await _execute_plan(plan, max_attempts)
+    finally:
+        progress_callback.reset(token)
+
+
+async def _execute_plan(plan: ResearchPlan, max_attempts: int) -> ResearchMemo:
     if not 1 <= max_attempts <= 3:
         raise ValueError("max_attempts must be between 1 and 3")
-    for attempt in range(1, max_attempts + 1):  # noqa: B007
+    for attempt in range(1, max_attempts + 1):
+        await report("stage", "retrieval", status="running", attempt=attempt)
         try:
             async with asyncio.timeout(30):
                 filings, responses = await asyncio.gather(
                     filing_retriever(plan), quant_analyst(plan)
                 )
+            await report("stage", "critic", status="running", attempt=attempt)
             facts, numbers, issues = critic(plan, filings, responses)
         except (ValueError, TypeError, KeyError, OSError, AttributeError):
             filings, facts, numbers = {}, [], []
             issues = ["Evidence query failed or returned malformed data"]
+        await report(
+            "stage",
+            "critic",
+            status="failed" if issues else "completed",
+            attempt=attempt,
+            issues=issues,
+        )
         if not issues:
             break
+        if attempt < max_attempts:
+            await report("retry", "critic", status="running", attempt=attempt + 1)
+    await report("stage", "synthesizer", status="running")
     return synthesizer(plan, filings, facts, numbers, issues, attempt)

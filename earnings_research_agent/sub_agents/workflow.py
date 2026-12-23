@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncGenerator
+from contextlib import suppress
 from typing import Any
 
 from google.adk.agents import BaseAgent, LlmAgent
@@ -18,7 +19,28 @@ class EvidenceWorkflow(BaseAgent):
     async def _run_async_impl(self, ctx: InvocationContext) -> AsyncGenerator[Event, None]:
         try:
             plan = ResearchPlan.model_validate(ctx.session.state.get("research_plan"))
-            memo = await execute_plan(plan)
+            queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=64)
+
+            async def run() -> ResearchMemo:
+                try:
+                    return await execute_plan(plan, progress=queue.put)
+                finally:
+                    current = asyncio.current_task()
+                    if current is not None and not current.cancelling():
+                        await queue.put(None)
+
+            task = asyncio.create_task(run())
+            try:
+                while (trace := await queue.get()) is not None:
+                    yield Event(
+                        author=trace["stage"],
+                        actions=EventActions(state_delta={"research_trace": trace}),
+                    )
+                memo = await task
+            finally:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
         except ValidationError:
             memo = ResearchMemo(
                 status="refused",
@@ -40,7 +62,20 @@ class ResearchWorkflow(BaseAgent):
     async def _run_async_impl(self, ctx: InvocationContext) -> AsyncGenerator[Event, None]:
         ctx.session.state["research_plan"] = None
         ctx.session.state["research_memo"] = None
-        for _attempt in range(2):
+        for attempt in range(1, 3):
+            yield Event(
+                author="planner",
+                actions=EventActions(
+                    state_delta={
+                        "research_trace": {
+                            "kind": "stage",
+                            "stage": "planner",
+                            "status": "running",
+                            "attempt": attempt,
+                        },
+                    }
+                ),
+            )
             try:
                 async with asyncio.timeout(60):
                     async for event in self.sub_agents[0].run_async(ctx):
@@ -54,6 +89,19 @@ class ResearchWorkflow(BaseAgent):
             except Exception:
                 # Provider failures and invalid model JSON must fail closed.
                 ctx.session.state["research_plan"] = None
+                yield Event(
+                    author="planner",
+                    actions=EventActions(
+                        state_delta={
+                            "research_trace": {
+                                "kind": "stage",
+                                "stage": "planner",
+                                "status": "failed",
+                                "attempt": attempt,
+                            },
+                        }
+                    ),
+                )
         async for event in self.sub_agents[1].run_async(ctx):
             yield event
 

@@ -34,7 +34,9 @@ TOOL_SERVICE="${TOOL_API_SERVICE:-fintrace-tool-api}"
 TOOL_REGION="${TOOL_API_REGION:-${REGION}}"
 AR_REPO="${AR_REPO:-fintrace-demo}"
 AGENT_SA="fintrace-agent@${PROJECT_ID}.iam.gserviceaccount.com"
-IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/fintrace-agent:us3-$(date -u +%Y%m%d%H%M%S)-${RANDOM}"
+RELEASE=us3
+if [[ "${DEPLOY_UI:-false}" == "true" ]]; then RELEASE=us4; fi
+IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/fintrace-agent:${RELEASE}-$(date -u +%Y%m%d%H%M%S)-${RANDOM}"
 
 # Fail before building if the required backend is absent. Use its canonical token audience.
 export TOOL_API_BASE_URL
@@ -46,6 +48,7 @@ umask 077
 DEPLOY_TMP="$(mktemp -d)"
 trap 'rm -rf "${DEPLOY_TMP}"' EXIT
 export DEPLOY_TMP REPO_ROOT
+export DEPLOY_UI="${DEPLOY_UI:-false}"
 python3 - <<'PY'
 import json
 import os
@@ -57,8 +60,21 @@ tmp = Path(os.environ["DEPLOY_TMP"])
 # Upload only agent source and explicitly approved build files, never the workspace.
 source = tmp / "source"
 source.mkdir()
-for name in ("Dockerfile", "README.md", "pyproject.toml"):
+for name in ("README.md", "pyproject.toml"):
     shutil.copy2(root / name, source / name)
+shutil.copy2(root / ("Dockerfile.ui" if os.environ["DEPLOY_UI"] == "true" else "Dockerfile"), source / "Dockerfile")
+if os.environ["DEPLOY_UI"] == "true":
+    for name in ("package.json", "package-lock.json", "index.html", "tsconfig.json", "vite.config.ts"):
+        target = source / "frontend" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / "frontend" / name, target)
+    for file in (root / "frontend" / "src").rglob("*"):
+        relative = file.relative_to(root)
+        if (file.is_file() and not file.is_symlink() and file.suffix in {".tsx", ".ts", ".css", ".svg"}
+                and not any(part.startswith(".") for part in relative.parts)):
+            target = source / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file, target)
 for file in (root / "earnings_research_agent").rglob("*"):
     relative = file.relative_to(root)
     if (file.is_file() and not file.is_symlink() and file.suffix in {".py", ".json"}
@@ -88,6 +104,8 @@ if env.get("MODEL_ARMOR_ENABLED", "").lower() in {"true", "1", "yes", "on"}:
         raise SystemExit("Model Armor enabled but no templates configured. Run setup_gcp.sh first.")
 if os.environ.get("TOOL_API_KEY") and not os.environ.get("TOOL_API_KEY_SECRET"):
     raise SystemExit("Set TOOL_API_KEY_SECRET to an existing Secret Manager secret; do not deploy a plaintext key.")
+if os.environ["DEPLOY_UI"] == "true" and os.environ.get("UI_ALLOWED_ORIGINS"):
+    env["UI_ALLOWED_ORIGINS"] = os.environ["UI_ALLOWED_ORIGINS"]
 (tmp / "env.json").write_text(json.dumps(env))
 PY
 
@@ -134,18 +152,25 @@ echo "Building agent image: ${IMAGE}"
 gcloud builds submit "${DEPLOY_TMP}/source" --project="${PROJECT_ID}" \
   --region="${REGION}" --tag="${IMAGE}"
 
-echo "Deploying private service ${SERVICE}..."
+COMMAND_FLAGS=(--command=adk --args='^|^web|--host|0.0.0.0|--port|8080|--allow_origins|http://localhost:8080|.')
+if [[ "${DEPLOY_UI}" == "true" ]]; then
+  COMMAND_FLAGS=(--command=uvicorn --args='earnings_research_agent.ui_server:create_ui_app,--factory,--host,0.0.0.0,--port,8080')
+fi
+AUTH_FLAG=--no-allow-unauthenticated
+if [[ "${DEPLOY_UI}" == "true" && "${ALLOW_PUBLIC_AGENT:-false}" == "true" ]]; then
+  AUTH_FLAG=--allow-unauthenticated
+fi
+echo "Deploying service ${SERVICE}..."
 gcloud run deploy "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" \
   --image="${IMAGE}" --service-account="${AGENT_SA}" --port=8080 \
-  --command=adk \
-  --args='^|^web|--host|0.0.0.0|--port|8080|--allow_origins|http://localhost:8080|.' \
+  "${COMMAND_FLAGS[@]}" \
   --min-instances=0 --max-instances=1 --cpu=1 --memory=1Gi \
-  --concurrency=1 --timeout=300 --no-allow-unauthenticated \
+  --concurrency=1 --timeout=300 "${AUTH_FLAG}" \
   --env-vars-file="${DEPLOY_TMP}/env.json" "${EXTRA_FLAGS[@]}"
 
 gcloud run services describe "${SERVICE}" --project="${PROJECT_ID}" --region="${REGION}" \
   --format='yaml(status.url,status.conditions,status.latestReadyRevisionName,status.traffic)'
-echo "To open the private ADK UI (requires Cloud Run Invoker permission):"
+echo "To open the private research UI (requires Cloud Run Invoker permission):"
 echo "gcloud run services proxy ${SERVICE} --project=${PROJECT_ID} --region=${REGION} --port=8080"
 echo "Then open http://localhost:8080 and run a research request."
-echo "ADK sessions are ephemeral in this demo deployment."
+echo "Research sessions are ephemeral in this demo deployment."

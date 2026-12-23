@@ -43,3 +43,10 @@ eval_results/
 .pgpass
 *.p12
 *.pfx
+
+# React build and browser test artifacts
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/

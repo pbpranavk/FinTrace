@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1.7
+FROM node:22-alpine AS frontend
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.12-slim AS builder
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+WORKDIR /build
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY pyproject.toml README.md ./
+COPY earnings_research_agent ./earnings_research_agent
+RUN pip install .
+
+FROM python:3.12-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/opt/venv/bin:$PATH" PORT=8080
+RUN groupadd --system appuser && useradd --system --gid appuser --create-home appuser
+WORKDIR /app
+COPY --from=builder /opt/venv /opt/venv
+COPY --chown=appuser:appuser earnings_research_agent ./earnings_research_agent
+COPY --from=frontend --chown=appuser:appuser /web/dist ./frontend/dist
+USER appuser
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8080')+'/api/health',timeout=3)"
+CMD ["sh", "-c", "uvicorn earnings_research_agent.ui_server:create_ui_app --factory --host 0.0.0.0 --port ${PORT:-8080}"]

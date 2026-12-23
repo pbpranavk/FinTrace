@@ -176,3 +176,70 @@ Financial fact queries deliberately omit the SEC reporting-year filter and fetch
 500 rows per metric, then match exact dates locally. A full 500-row response is refused
 as potentially truncated. Missing historical periods still require ingestion; fixing
 metric aliases and reporting-year semantics does not create unavailable facts.
+
+## US4 React Research Desk
+
+The React UI displays validated research memos beside live ADK workflow activity.
+It includes AAPL/MSFT/NVDA sample prompts, exact-period financial facts, source
+accession/fact IDs, expandable filing excerpts with HTTPS SEC links, Python math
+results, refusal reasons, request parameters, retries, and JSON memo export.
+Sample prompts do not imply that historical data for each company is indexed.
+
+The FastAPI endpoint `POST /api/research` accepts `{"question": "..."}` and streams
+SSE events: `trace`, `plan`, `memo`, `error`, then `done`. Traces describe operational
+steps and evidence checks, not model thought text. Each request gets an isolated,
+server-generated ADK session which is deleted after completion or cancellation.
+The stream emits heartbeats and has a 240-second bound; tool queries and planner
+retries retain the US3 limits. Cancel a run using **Stop research**.
+
+Deploy to the same private `fintrace-agent` Cloud Run service:
+
+```bash
+./scripts/deploy_us4_cloud_run.sh
+gcloud run services proxy fintrace-agent \
+  --project=YOUR_PROJECT_ID --region=us-central1 --port=8080
+```
+
+Open **http://localhost:8080/** for the React workspace. The prior `/dev-ui/` route
+belongs to `adk web`; the React deployment serves the UI at `/`. Set `AGENT_SERVICE`
+to another service name to keep the ADK UI deployment separately. The US4 script
+reuses US3 IAM, private API authentication, Secret Manager bindings, and model
+settings. It builds the frontend with Node 22 in `Dockerfile.ui` and serves its
+static assets and SSE API from the same origin. No credentials enter the frontend
+bundle. Source uploads exclude `.env`, credentials, `node_modules`, and local builds.
+
+For local development (Node 22.12+ and Python 3.11+):
+
+```bash
+# Install Python dependencies in your virtual environment first.
+pip install -e '.[dev]'
+gcloud auth application-default login
+
+# Terminal 1: private tool API proxy (if using the deployed US2 backend).
+gcloud run services proxy fintrace-tool-api \
+  --project=YOUR_PROJECT_ID --region=us-central1 --port=8081
+
+# Terminal 2: backend, using the authenticated proxy for tool calls.
+TOOL_API_BASE_URL=http://127.0.0.1:8081 TOOL_API_AUTH_MODE=none make ui
+
+# Terminal 3: React development server with /api proxied to :8000.
+npm --prefix frontend ci
+make ui-dev
+```
+
+Open `http://localhost:5173`. For the production-style local view, run
+`make ui-build`, then open `http://localhost:8000` while `make ui` is running.
+For browser tests, run `cd frontend && npx playwright install chromium`, then
+`npm run build && npm test && npm run test:e2e`. Backend SSE, privacy and
+cancellation checks run with `pytest tests/test_us4_ui.py`.
+
+The service defaults to Cloud Run IAM authentication. To expose the US4 React UI,
+set `ALLOW_PUBLIC_AGENT=true` and `UI_ALLOWED_ORIGINS` to its exact HTTPS origin(s)
+in `.env` before deployment. Multiple origins are comma-separated. The tool API
+stays private. Browser state and sessions
+are temporary; export memos to retain them. Multi-user persistent history and
+application-level sign-in are outside this demo's scope.
+
+The React connection indicator uses `/api/health`; Cloud Run can intercept reserved
+paths such as `/healthz` before they reach the application. If a long-running local
+proxy begins returning 401, stop it with Ctrl+C and rerun the proxy command.
