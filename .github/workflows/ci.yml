@@ -1,6 +1,13 @@
 name: CI
+run-name: ${{ inputs.setup_id || format('CI · {0}', github.ref_name) }}
 
 on:
+  workflow_dispatch:
+    inputs:
+      setup_id:
+        description: Correlation ID for the eval setup script
+        type: string
+        required: false
   push:
     branches: [main]
   pull_request:
@@ -15,6 +22,7 @@ concurrency:
 
 jobs:
   lint-and-test:
+    if: github.event_name != 'workflow_dispatch'
     name: Lint, Typecheck & Test
     runs-on: ubuntu-latest
     steps:
@@ -45,6 +53,7 @@ jobs:
         run: pytest --cov=earnings_research_agent --cov=fintrace_pipeline --cov-report=term-missing
 
   frontend:
+    if: github.event_name != 'workflow_dispatch'
     name: React build and browser tests
     runs-on: ubuntu-latest
     defaults:
@@ -64,6 +73,7 @@ jobs:
       - run: npm run test:e2e
 
   docker-build:
+    if: github.event_name != 'workflow_dispatch'
     name: Docker Build Check
     runs-on: ubuntu-latest
     needs: [lint-and-test, frontend, eval-gate]
@@ -96,7 +106,9 @@ jobs:
       id-token: write
     env:
       GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
-      GOOGLE_CLOUD_LOCATION: us-central1
+      GOOGLE_CLOUD_LOCATION: ${{ vars.GCP_EVAL_LOCATION || 'global' }}
+      VERTEX_AI_LOCATION: ${{ vars.GCP_EVAL_LOCATION || 'global' }}
+      ADK_MODEL: ${{ vars.EVAL_ADK_MODEL || 'gemini-3.5-flash' }}
       GOOGLE_GENAI_USE_VERTEXAI: 'TRUE'
       RUN_TOKEN_BUDGET: '100000'
       MAX_MODEL_CALLS: '8'
