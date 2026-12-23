@@ -12,7 +12,7 @@
             "role": "user",
             "parts": [
               {
-                "text": "Check the FinTrace agent runtime status."
+                "text": "Check the FinTrace agent runtime status. Return the complete get_runtime_status result unchanged as a JSON object, with no markdown or other text."
               }
             ]
           },
@@ -20,7 +20,7 @@
             "role": "model",
             "parts": [
               {
-                "text": "The FinTrace earnings research agent is running with its configured Vertex AI, Secret Manager, and Model Armor flags reported by get_runtime_status."
+                "text": "{\"app_env\": \"local\", \"app_name\": \"earnings_research_agent\", \"gcp_location\": \"global\", \"gcp_project_configured\": true, \"model\": \"gemini-3.5-flash\", \"model_armor_enabled\": false, \"secret_manager_enabled\": false, \"use_vertex_ai\": true}"
               }
             ]
           },

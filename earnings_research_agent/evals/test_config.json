@@ -1,6 +1,14 @@
 {
   "criteria": {
     "tool_trajectory_avg_score": 1.0,
-    "response_match_score": 0.5
+    "runtime_status_faithfulness": 1.0
+  },
+  "custom_metrics": {
+    "runtime_status_faithfulness": {
+      "code_config": {
+        "name": "earnings_research_agent.evals.runtime_status.runtime_status_faithfulness"
+      },
+      "description": "Final diagnostic JSON must exactly match the observed get_runtime_status tool result."
+    }
   }
 }
