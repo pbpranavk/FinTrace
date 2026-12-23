@@ -39,6 +39,11 @@ class Settings(BaseModel):
     log_level: str = "INFO"
     adk_model: str = "gemini-3.5-flash"
 
+    run_token_budget: int = Field(default=100_000, ge=1)
+    max_output_tokens: int = Field(default=4096, ge=1)
+    max_model_calls: int = Field(default=8, ge=1)
+    cloud_trace_enabled: bool = False
+
     # Vertex AI & GCP credentials
     use_vertex_ai: bool = True
     gcp_project: str | None = None
@@ -63,6 +68,10 @@ class Settings(BaseModel):
         cloud_location = _clean_optional(source.get("GOOGLE_CLOUD_LOCATION")) or "us-central1"
         gcp_location = _clean_optional(source.get("VERTEX_AI_LOCATION")) or cloud_location
         return cls(
+            run_token_budget=int(source.get("RUN_TOKEN_BUDGET", "100000")),
+            max_output_tokens=int(source.get("MAX_OUTPUT_TOKENS", "4096")),
+            max_model_calls=int(source.get("MAX_MODEL_CALLS", "8")),
+            cloud_trace_enabled=_parse_bool(source.get("CLOUD_TRACE_ENABLED")),
             app_name=_clean_optional(source.get("APP_NAME")) or "earnings_research_agent",
             app_env=_clean_optional(source.get("APP_ENV")) or "local",
             log_level=(_clean_optional(source.get("LOG_LEVEL")) or "INFO").upper(),

@@ -243,3 +243,59 @@ application-level sign-in are outside this demo's scope.
 The React connection indicator uses `/api/health`; Cloud Run can intercept reserved
 paths such as `/healthz` before they reach the application. If a long-running local
 proxy begins returning 401, stop it with Ctrl+C and rerun the proxy command.
+
+## US5 Eval Gate and Observability
+
+The version-controlled [golden set](earnings_research_agent/evals/golden_set.evalset.json)
+checks diagnostic tool routing across three prompts. Existing offline US3 tests cover
+financial arithmetic, evidence validation, refusals, concurrency, and retries. Extend
+these fixtures when fixing regressions; golden changes require normal code review.
+
+Run `make eval` with Vertex AI ADC credentials. This invokes `adk eval` through
+`scripts/eval_gate.py`, requires all three results to be `PASSED`, and fails on
+missing results, provider errors, timeouts, or failed criteria, even when ADK exits
+zero. Tool trajectory must score 1.0; response similarity must score at least 0.5.
+The ADK version is pinned so result parsing has a defined compatibility target.
+
+CI runs this gate for pushes and pull requests and retains `eval-results.log` as
+an artifact, including on failure. Configure GitHub repository variables
+`GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, and `GCP_EVAL_SERVICE_ACCOUNT`.
+Grant the eval identity Vertex AI User and configure Workload Identity Federation
+for trusted repository events. Missing credentials fail the job; fork PRs need a
+trusted maintainer-run evaluation. Make **Golden ADK eval gate** a required branch
+protection check before merging. The Docker build job also depends on this gate.
+No deployment was performed as part of this change.
+
+Every ADK invocation, across the coordinator and planner, shares a budget plugin:
+
+| Setting | Default | Meaning |
+|---|---:|---|
+| `RUN_TOKEN_BUDGET` | 100000 | Maximum cumulative token reservations per invocation |
+| `MAX_OUTPUT_TOKENS` | 4096 | Output cap sent with each model request |
+| `MAX_MODEL_CALLS` | 8 | Maximum generation attempts, including failed calls |
+| `CLOUD_TRACE_ENABLED` | false locally; true on deployment | Export spans to Cloud Trace |
+
+Before generation, the plugin reserves serialized UTF-8 request bytes, maximum
+output tokens, and 1024 tokens of overhead. Reservations are conservative for text
+and never refunded, even if usage metadata is missing or a provider call fails.
+Media and remote caches are refused. Actual provider token totals are recorded
+when available, with an additional exhaustion check. Budgets reset on each new
+invocation; concurrent requests have separate state. This bounds application
+requests and reduces cost exposure; it is not a hard dollar billing quota. Model
+pricing, provider tokenization, and provider-side retries can affect billed usage.
+
+Cloud Trace uses OpenTelemetry's batched GCP exporter for both the ADK UI and the
+React API's Runner. The deployment script enables `cloudtrace.googleapis.com` and
+grants `roles/cloudtrace.agent` to the runtime service account. For local export,
+set `CLOUD_TRACE_ENABLED=true` and `GOOGLE_CLOUD_PROJECT`, then authenticate with
+ADC. Message content capture is disabled. Spans include ADK model/tool timing and
+`fintrace.tokens.reserved`, `fintrace.tokens.actual` (when available),
+`fintrace.model.calls`, and `fintrace.budget.blocked`. For a live check, send a
+research request and inspect its invocation/model/tool spans in Google Cloud
+Console → Trace Explorer, filtering by the `earnings_research_agent` service.
+See the [ADK Cloud Trace documentation](https://adk.dev/observability/cloud-trace/).
+
+**60-second demo:** [Replay the recorded offline terminal demo](docs/demos/us5.cast)
+with `asciinema play docs/demos/us5.cast`. It records real budget/gate tests and
+ADK CLI usage; it does not show a live cloud eval or exported trace. Regenerate it
+with `python scripts/record_us5_demo.py` in the installed project environment.

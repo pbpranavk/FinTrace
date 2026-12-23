@@ -49,7 +49,8 @@ def test_create_app_wires_vertex_secrets_and_model_armor(
             self.kwargs = kwargs
 
     class FakeApp:
-        def __init__(self, *, name: str, root_agent: FakeLlmAgent) -> None:
+        def __init__(self, *, name: str, root_agent: FakeLlmAgent, plugins: list[object]) -> None:
+            self.plugins = plugins
             self.name = name
             self.root_agent = root_agent
 

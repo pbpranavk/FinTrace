@@ -87,6 +87,7 @@ env = {
     "GOOGLE_CLOUD_LOCATION": os.environ.get("VERTEX_AI_LOCATION", "global"),
     "GOOGLE_GENAI_USE_VERTEXAI": "TRUE",
     "APP_ENV": "production",
+    "CLOUD_TRACE_ENABLED": os.environ.get("CLOUD_TRACE_ENABLED", "true"),
     "MODEL_ARMOR_LOCATION": os.environ.get("MODEL_ARMOR_LOCATION", os.environ["GOOGLE_CLOUD_LOCATION"]),
     "ADK_MODEL": os.environ.get("ADK_MODEL", "gemini-3.5-flash"),
     "APP_NAME": os.environ.get("APP_NAME", "earnings_research_agent"),
@@ -94,7 +95,7 @@ env = {
     "TOOL_API_AUTH_MODE": "google",
     "TOOL_API_AUDIENCE": os.environ["TOOL_API_BASE_URL"],
 }
-for key in ("LOG_LEVEL", "USE_SECRET_MANAGER", "SECRET_MANAGER_PRELOAD_IDS",
+for key in ("RUN_TOKEN_BUDGET", "MAX_OUTPUT_TOKENS", "MAX_MODEL_CALLS", "LOG_LEVEL", "USE_SECRET_MANAGER", "SECRET_MANAGER_PRELOAD_IDS",
             "MODEL_ARMOR_ENABLED", "MODEL_ARMOR_LOCATION", "MODEL_ARMOR_PROMPT_TEMPLATE",
             "MODEL_ARMOR_RESPONSE_TEMPLATE", "MODEL_ARMOR_FAIL_CLOSED"):
     if os.environ.get(key):
@@ -110,7 +111,7 @@ if os.environ["DEPLOY_UI"] == "true" and os.environ.get("UI_ALLOWED_ORIGINS"):
 PY
 
 echo "Enabling APIs and configuring agent identity..."
-APIS=(run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com)
+APIS=(cloudtrace.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com)
 if [[ -n "${TOOL_API_KEY_SECRET:-}${SECRET_MANAGER_PRELOAD_IDS:-}" ]]; then
   APIS+=(secretmanager.googleapis.com)
 fi
@@ -128,6 +129,8 @@ if ! gcloud iam service-accounts describe "${AGENT_SA}" --project="${PROJECT_ID}
 fi
 gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="serviceAccount:${AGENT_SA}" \
   --role=roles/aiplatform.user --condition=None --quiet >/dev/null
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" --member="serviceAccount:${AGENT_SA}" \
+  --role=roles/cloudtrace.agent --condition=None --quiet >/dev/null
 gcloud run services add-iam-policy-binding "${TOOL_SERVICE}" --project="${PROJECT_ID}" \
   --region="${TOOL_REGION}" --member="serviceAccount:${AGENT_SA}" --role=roles/run.invoker >/dev/null
 if [[ "${MODEL_ARMOR_ENABLED:-false}" =~ ^(true|TRUE|1|yes|on)$ ]]; then

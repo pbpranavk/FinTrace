@@ -9,6 +9,7 @@ from google.adk.apps import App
 
 from earnings_research_agent.config import Settings, get_settings
 from earnings_research_agent.model_armor import ModelArmorService, build_model_armor_service
+from earnings_research_agent.observability import RunBudgetPlugin, configure_tracing
 from earnings_research_agent.secrets import SecretManagerService, build_secret_manager
 from earnings_research_agent.sub_agents import build_sub_agents
 from earnings_research_agent.tools import build_tools
@@ -65,6 +66,7 @@ def create_app(
     resolved = settings or get_settings()
     logging.basicConfig(level=resolved.log_level)
     resolved.configure_vertex_ai_env()
+    configure_tracing(resolved)
 
     secrets = secret_manager or build_secret_manager(resolved)
     if resolved.secret_manager_preload_ids:
@@ -72,7 +74,7 @@ def create_app(
         secrets.preload(resolved.secret_manager_preload_ids)
 
     agent = create_root_agent(resolved, model_armor_service=model_armor_service)
-    return App(name=resolved.app_name, root_agent=agent)
+    return App(name=resolved.app_name, root_agent=agent, plugins=[RunBudgetPlugin(resolved)])
 
 
 app = create_app()

@@ -1,0 +1,118 @@
+{
+  "eval_set_id": "fintrace_golden",
+  "name": "FinTrace golden routing regressions",
+  "description": "Stable diagnostic tool routing across paraphrases; financial correctness is covered by offline evidence-engine tests.",
+  "eval_cases": [
+    {
+      "eval_id": "runtime_status_1",
+      "conversation": [
+        {
+          "invocation_id": "golden-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Check the FinTrace agent runtime status."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "The FinTrace earnings research agent is running with its configured Vertex AI, Secret Manager, and Model Armor flags reported by get_runtime_status."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "get_runtime_status",
+                "args": {}
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "earnings_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "runtime_status_2",
+      "conversation": [
+        {
+          "invocation_id": "golden-2",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Report the current environment and configuration flags using get_runtime_status."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "The FinTrace earnings research agent is running with its configured Vertex AI, Secret Manager, and Model Armor flags reported by get_runtime_status."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "get_runtime_status",
+                "args": {}
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "earnings_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    },
+    {
+      "eval_id": "runtime_status_3",
+      "conversation": [
+        {
+          "invocation_id": "golden-3",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Which model and security services are configured? Call get_runtime_status to verify."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "The FinTrace earnings research agent is running with its configured Vertex AI, Secret Manager, and Model Armor flags reported by get_runtime_status."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "get_runtime_status",
+                "args": {}
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "earnings_research_agent",
+        "user_id": "eval_user",
+        "state": {}
+      }
+    }
+  ]
+}
