@@ -95,7 +95,9 @@ def test_thoughts_and_raw_content_are_never_streamed():
 
 
 @pytest.mark.asyncio
-async def test_runtime_closes_runner_and_deletes_session_on_cancel():
+async def test_runtime_closes_runner_and_deletes_session_on_cancel(monkeypatch):
+    flush = AsyncMock()
+    monkeypatch.setattr("earnings_research_agent.observability.flush_traces", flush)
     closed = asyncio.Event()
 
     class FakeRunner:
@@ -126,6 +128,7 @@ async def test_runtime_closes_runner_and_deletes_session_on_cancel():
     await events.aclose()
     assert closed.is_set()
     runtime.sessions.delete_session.assert_awaited_once()
+    flush.assert_awaited_once()
     assert (
         runtime.sessions.create_session.call_args.kwargs["session_id"]
         == runtime.sessions.delete_session.call_args.kwargs["session_id"]
