@@ -254,7 +254,8 @@ these fixtures when fixing regressions; golden changes require normal code revie
 Run `make eval` with Vertex AI ADC credentials. This invokes `adk eval` through
 `scripts/eval_gate.py`, requires all three results to be `PASSED`, and fails on
 missing results, provider errors, timeouts, or failed criteria, even when ADK exits
-zero. Tool trajectory must score 1.0; response similarity must score at least 0.5.
+zero. Tool trajectory must score 1.0, and diagnostic JSON must exactly match the
+observed runtime-status tool result (faithfulness score 1.0).
 The ADK version is pinned so result parsing has a defined compatibility target.
 
 CI runs this gate for pushes and pull requests and retains `eval-results.log` as
@@ -285,7 +286,8 @@ requests and reduces cost exposure; it is not a hard dollar billing quota. Model
 pricing, provider tokenization, and provider-side retries can affect billed usage.
 
 Cloud Trace uses OpenTelemetry's batched GCP exporter for both the ADK UI and the
-React API's Runner. The deployment script enables `cloudtrace.googleapis.com` and
+React API's Runner. The React API flushes ended spans after each research run
+(including cancellation), before Cloud Run can suspend CPU. The deployment script enables `cloudtrace.googleapis.com` and
 grants `roles/cloudtrace.agent` to the runtime service account. For local export,
 set `CLOUD_TRACE_ENABLED=true` and `GOOGLE_CLOUD_PROJECT`, then authenticate with
 ADC. Message content capture is disabled. Spans include ADK model/tool timing and
@@ -299,3 +301,38 @@ See the [ADK Cloud Trace documentation](https://adk.dev/observability/cloud-trac
 with `asciinema play docs/demos/us5.cast`. It records real budget/gate tests and
 ADK CLI usage; it does not show a live cloud eval or exported trace. Regenerate it
 with `python scripts/record_us5_demo.py` in the installed project environment.
+
+### Set up the complete eval gate with one command
+
+```bash
+./scripts/setup_us5_ci_auth.sh
+```
+
+The script defaults to project `first-gcp-project-348710` and repository
+`pbpranavk/FinTrace`. It requires `gcloud`, Python 3, GCP IAM/API administration,
+and GitHub repository admin access. It installs `gh` through Homebrew if needed
+and opens browser sign-in when authentication is missing. Run `--help` for details.
+
+The script checks that the core agent source is already pushed to `main`, enables the
+GCP APIs, creates or reuses the eval service account and GitHub identity provider,
+and grants Vertex AI and federation permissions. It sets and verifies the three
+authentication variables plus `GCP_EVAL_LOCATION` (default `global`) and
+`EVAL_ADK_MODEL` (default `gemini-3.5-flash`). Override the model/location with
+`EVAL_ADK_MODEL` and `EVAL_VERTEX_LOCATION` environment variables when running it.
+
+It publishes the CI workflow, eval fixtures, config, and custom metric together
+in one commit on `main` when they differ, enables the workflow, dispatches an eval-only CI run, and waits up to 20 minutes for a real
+passing eval job. Model inference can incur charges. It then creates or updates
+its own active ruleset requiring **Golden ADK eval gate** on `main`, bound to the
+GitHub App that produced the passing check, without bypass actors. Other branch
+rulesets are retained. Subsequent changes to `main` must satisfy the required
+check, normally through a pull request. Workflow publication still respects any
+protections already present on `main`.
+
+Success is printed only after live evals pass and the required ruleset is read
+back and verified. If GitHub plan restrictions, existing branch protections, IAM
+permissions, or model access prevent setup, the script exits with an error;
+earlier successful changes remain. Fix the reported issue and rerun. The script
+can reuse its resources on later runs. If it published a workflow commit, pull it
+into your checkout once local changes are committed. Runtime service deployment
+and live Cloud Trace verification remain separate from this eval setup.

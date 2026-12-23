@@ -89,11 +89,16 @@ class ADKResearchRuntime:
                     for public in public_events(event):
                         yield public
         finally:
-            await self.sessions.delete_session(
-                app_name=self.app_name,
-                user_id=user_id,
-                session_id=session_id,
-            )
+            from earnings_research_agent.observability import flush_traces
+
+            try:
+                await self.sessions.delete_session(
+                    app_name=self.app_name,
+                    user_id=user_id,
+                    session_id=session_id,
+                )
+            finally:
+                await flush_traces()
 
 
 def create_ui_app(
